@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a101f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>每日横屏自刷知识点</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- 顶部倒计时进度条 -->
+  <div class="top-progress-wrap">
+    <div id="topProgressBar" class="top-progress-bar"></div>
+  </div>
+
+  <!-- 竖屏提示条 -->
+  <div id="portraitBanner" class="portrait-banner hidden">
+    <span>📱 建议横屏使用以获得双栏免滚动体验（点击右上角全屏可自动尝试横屏）</span>
+    <button id="dismissBannerBtn" class="mini-ghost-btn" type="button">知道了</button>
+  </div>
+
+  <!-- 主容器 -->
+  <div class="app-shell">
+    <!-- 顶栏 -->
+    <header class="top-bar">
+      <div class="top-left">
+        <span id="subjectBadge" class="pill pill-subject">数学</span>
+        <span id="typeBadge" class="pill pill-type">知识点</span>
+        <span id="chapterBadge" class="pill pill-chapter hidden"></span>
+        <span id="progressText" class="progress-text">1 / 12</span>
+      </div>
+
+      <div class="top-center">
+        <div id="timerPill" class="timer-pill phase-think">
+          <span class="status-dot"></span>
+          <span id="phaseLabel">思考倒计时</span>
+          <strong id="countdownText">15s</strong>
+        </div>
+        <button id="addTimeBtn" class="circle-pill-btn" type="button" title="当前阶段延长5秒">+5s</button>
+      </div>
+
+      <div class="top-right">
+        <button id="cloudBtn" class="icon-btn" type="button" title="GitHub 云同步">
+          <span id="cloudDot" class="cloud-dot"></span>☁
+        </button>
+        <button id="starBtn" class="icon-btn" type="button" title="标星薄弱题">☆</button>
+        <button id="fullscreenBtn" class="icon-btn text-icon-btn" type="button" title="全屏/退出">⛶ <span id="fsLabel">全屏</span></button>
+      </div>
+    </header>
+
+    <!-- 中央主舞台 -->
+    <main class="stage-wrap">
+      <section id="cardStage" class="card-stage">
+        <!-- 思考阶段 -->
+        <div id="questionView" class="question-view">
+          <div id="questionFitInner" class="fit-inner question-fit-inner">
+            <div id="qMetaLine" class="q-meta-line">数学 · 知识点</div>
+            <div id="qText" class="q-text"></div>
+            <div id="qSvgWrap" class="diagram-box hidden" title="点击放大查看配图"></div>
+          </div>
+        </div>
+
+        <!-- 答案阶段（横屏双栏，零滚动缩放） -->
+        <div id="answerView" class="answer-view hidden">
+          <div id="ansLeftCol" class="ans-col ans-left">
+            <div id="ansLeftInner" class="fit-inner">
+              <div class="sub-card review-card">
+                <div class="sub-card-title"><span class="dot-muted"></span>原题回顾</div>
+                <div id="aReviewText" class="review-text"></div>
+                <div id="aReviewSvg" class="diagram-box compact hidden" title="点击放大查看配图"></div>
+              </div>
+              <div class="sub-card answer-highlight-card">
+                <div class="sub-card-title answer-title">✓ 参考答案</div>
+                <div id="aMainText" class="answer-main-text"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="ansRightCol" class="ans-col ans-right">
+            <div id="ansRightInner" class="fit-inner">
+              <div class="steps-header">分步解析</div>
+              <div id="aStepsList" class="steps-list"></div>
+              <div id="aAnswerSvg" class="diagram-box hidden" title="点击放大查看配图"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 空状态 -->
+        <div id="emptyView" class="empty-view hidden">
+          <p id="emptyMessage">当前筛选条件下暂无内容</p>
+          <div class="empty-actions">
+            <button id="resetFilterBtn" class="btn btn-primary" type="button">重置筛选</button>
+            <button id="emptyOpenManageBtn" class="btn btn-secondary" type="button">导入 / 添加内容</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部悬浮控制栏（无重复按钮） -->
+    <footer class="bottom-dock-wrap">
+      <div class="bottom-dock">
+        <button id="prevBtn" class="dock-btn" type="button">‹ <span class="btn-label">上一题</span></button>
+        <button id="pauseBtn" class="dock-btn dock-blue" type="button"><span id="pauseIcon">❚❚</span> <span id="pauseLabel" class="btn-label">暂停</span></button>
+        <button id="togglePhaseBtn" class="dock-btn dock-green" type="button"><span id="togglePhaseIcon">◉</span> <span id="togglePhaseLabel" class="btn-label">看答案</span></button>
+        <button id="nextBtn" class="dock-btn" type="button"><span class="btn-label">下一题</span> ›</button>
+        <span class="dock-divider"></span>
+        <button id="settingsBtn" class="dock-btn" type="button">⚙ <span class="btn-label">设置</span></button>
+        <button id="manageBtn" class="dock-btn" type="button">↥ <span class="btn-label">导入·管理</span></button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3>学习与显示设置</h3>
+        <button class="modal-close" data-close="settingsModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <label class="field">
+            <span>思考倒计时（秒）</span>
+            <input id="setThinkTime" type="number" min="3" max="300" />
+          </label>
+          <label class="field">
+            <span>答案展示时间（秒）</span>
+            <input id="setAnswerTime" type="number" min="3" max="300" />
+          </label>
+          <label class="field">
+            <span>筛选科目</span>
+            <select id="setFilterSubject"></select>
+          </label>
+          <label class="field">
+            <span>筛选章节</span>
+            <select id="setFilterChapter"></select>
+          </label>
+          <label class="field">
+            <span>题型筛选</span>
+            <select id="setFilterType">
+              <option value="all">全部（知识点 + 题目）</option>
+              <option value="knowledge">仅知识点</option>
+              <option value="question">仅题目</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>基础字号档位</span>
+            <select id="setFontSize">
+              <option value="sm">紧凑</option>
+              <option value="md">标准</option>
+              <option value="lg">大号</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="toggle-grid">
+          <label class="toggle-item"><input id="setAutoFit" type="checkbox" /> <span>零滚动全屏自动缩放（推荐）</span></label>
+          <label class="toggle-item"><input id="setAutoPlay" type="checkbox" /> <span>倒计时自动轮播</span></label>
+          <label class="toggle-item"><input id="setShuffle" type="checkbox" /> <span>随机乱序刷题</span></label>
+          <label class="toggle-item"><input id="setLoop" type="checkbox" /> <span>刷完自动循环</span></label>
+          <label class="toggle-item"><input id="setStarOnly" type="checkbox" /> <span>仅刷标星薄弱题</span></label>
+          <label class="toggle-item"><input id="setWakeLock" type="checkbox" /> <span>保持屏幕常亮 (Wake Lock)</span></label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-close="settingsModal" type="button">取消</button>
+        <button id="saveSettingsBtn" class="btn btn-primary" type="button">保存并应用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 导入与管理弹窗 -->
+  <div id="manageModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <h3>题库导入 · 内容管理 · 云端同步</h3>
+        <button class="modal-close" data-close="manageModal" type="button">✕</button>
+      </div>
+
+      <div class="modal-tabs" id="manageTabs">
+        <button class="tab-btn active" data-tab="tabImport" type="button">定向导入</button>
+        <button class="tab-btn" data-tab="tabItems" type="button">全部管理</button>
+        <button class="tab-btn" data-tab="tabTaxonomy" type="button">科目与章节</button>
+        <button class="tab-btn" data-tab="tabGithub" type="button">GitHub 同步</button>
+        <button class="tab-btn" data-tab="tabBackup" type="button">全量备份</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tab 1: 定向导入 / 单条编辑 -->
+        <div id="tabImport" class="tab-panel active">
+          <div class="form-grid-3 compact-gap">
+            <label class="field">
+              <span>目标科目</span>
+              <select id="impSubject"></select>
+            </label>
+            <label class="field">
+              <span>目标章节</span>
+              <div class="inline-input-row">
+                <select id="impChapter"></select>
+                <input id="impNewChapter" type="text" placeholder="或直接填新章节" />
+              </div>
+            </label>
+            <label class="field">
+              <span>内容类型</span>
+              <select id="impType">
+                <option value="knowledge">知识点</option>
+                <option value="question">题目</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="sub-mode-bar">
+            <button class="chip-btn active" data-impmode="single" type="button">单条录入 / 编辑</button>
+            <button class="chip-btn" data-impmode="batchText" type="button">批量纯文本导入</button>
+            <button class="chip-btn" data-impmode="batchJson" type="button">批量 JSON 导入</button>
+            <span id="editingBadge" class="editing-badge hidden">正在编辑条目 <button id="cancelEditBtn" class="mini-ghost-btn" type="button">取消编辑</button></span>
+          </div>
+
+          <!-- 单条录入 -->
+          <div id="impModeSingle" class="imp-mode-panel">
+            <div class="form-grid-2">
+              <label class="field">
+                <span>问题 / 知识点考查（支持 $LaTeX$）</span>
+                <textarea id="singleQ" rows="3" placeholder="例如：写出一般一元二次方程 $ax^2+bx+c=0$ 的求根公式。"></textarea>
+              </label>
+              <label class="field">
+                <span>参考答案（支持 $LaTeX$）</span>
+                <textarea id="singleA" rows="3" placeholder="例如：$$x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}$$"></textarea>
+              </label>
+            </div>
+            <label class="field">
+              <span>分步解析（每行一步，支持 $LaTeX$）</span>
+              <textarea id="singleSteps" rows="3" placeholder="第1步...&#10;第2步..."></textarea>
+            </label>
+
+            <!-- SVG 配图工具区 -->
+            <div class="svg-studio">
+              <div class="svg-studio-head">
+                <strong>理科 SVG 配图（可选）</strong>
+                <div class="svg-studio-controls">
+                  <select id="svgTargetSlot">
+                    <option value="answer">放在答案解析区</option>
+                    <option value="question">放在题干区</option>
+                  </select>
+                  <select id="svgTemplateSelect"></select>
+                  <button id="insertSvgTplBtn" class="btn btn-xs btn-secondary" type="button">插入模板</button>
+                  <button id="toggleDrawBtn" class="btn btn-xs btn-blue" type="button">打开画板</button>
+                  <label class="inline-check"><input id="svgInvertDark" type="checkbox" /> 亮色图反白</label>
+                  <button id="clearSvgBtn" class="btn btn-xs btn-danger" type="button">清空配图</button>
+                </div>
+              </div>
+
+              <!-- 交互式迷你画板 -->
+              <div id="drawBoardWrap" class="draw-board-wrap hidden">
+                <div class="draw-toolbar">
+                  <select id="drawTool">
+                    <option value="pen">自由画笔</option>
+                    <option value="line">直线</option>
+                    <option value="arrow">箭头/力</option>
+                    <option value="rect">矩形</option>
+                    <option value="circle">圆/椭圆</option>
+                    <option value="text">文字标注</option>
+                  </select>
+                  <input id="drawColor" type="color" value="#38bdf8" title="线条颜色" />
+                  <select id="drawWidth">
+                    <option value="2">细线</option>
+                    <option value="3" selected>中线</option>
+                    <option value="4">粗线</option>
+                  </select>
+                  <button id="drawUndoBtn" class="btn btn-xs btn-secondary" type="button">撤销</button>
+                  <button id="drawClearBtn" class="btn btn-xs btn-secondary" type="button">清画布</button>
+                  <button id="drawApplyBtn" class="btn btn-xs btn-primary" type="button">写入 SVG 代码</button>
+                </div>
+                <svg id="drawCanvas" class="draw-canvas" viewBox="0 0 420 220" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <marker id="drawArrowHead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                      <path d="M0,1 L8,4 L0,7 Z" fill="#38bdf8"></path>
+                    </marker>
+                  </defs>
+                  <g id="drawGrid" opacity="0.18">
+                    <path d="M0,55 H420 M0,110 H420 M0,165 H420 M70,0 V220 M140,0 V220 M210,0 V220 M280,0 V220 M350,0 V220" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+                  </g>
+                  <g id="drawLayer"></g>
+                </svg>
+              </div>
+
+              <div class="svg-editor-grid">
+                <textarea id="singleSvgCode" rows="3" placeholder="可粘贴 <svg ...>...</svg> 代码，或从上方插入模板/手绘"></textarea>
+                <div id="singleSvgPreview" class="svg-preview-box">暂无配图预览</div>
+              </div>
+            </div>
+
+            <div class="action-row">
+              <button id="saveSingleBtn" class="btn btn-primary" type="button">保存此条到题库</button>
+            </div>
+          </div>
+
+          <!-- 批量纯文本 -->
+          <div id="impModeBatchText" class="imp-mode-panel hidden">
+            <p class="hint-text">每条内容用单独一行 <code>---</code> 分隔，前缀 <code>Q:</code> 问题、<code>A:</code> 答案、<code>S:</code> 步骤（可写多行 <code>S:</code>）。科目、章节、类型自动使用上方所选。</p>
+            <textarea id="batchTextInput" rows="7" placeholder="Q: 写出牛顿第二定律表达式。&#10;A: $F_{\text{合}} = ma$&#10;S: 力与加速度同向且瞬时对应。&#10;S: 国际单位制中 $1\text{ N}=1\text{ kg}\cdot\text{m/s}^2$。&#10;---&#10;Q: 下一题..."></textarea>
+            <div class="action-row">
+              <button id="runBatchTextBtn" class="btn btn-primary" type="button">解析并批量导入</button>
+            </div>
+          </div>
+
+          <!-- 批量 JSON -->
+          <div id="impModeBatchJson" class="imp-mode-panel hidden">
+            <p class="hint-text">支持粘贴 JSON 数组或上传 <code>.json</code> 文件；若条目缺少 <code>subject / chapter / type</code>，将自动填入上方所选配置。</p>
+            <textarea id="batchJsonInput" rows="6" placeholder='[{"question":"...","answer":"...","steps":["步骤1","步骤2"],"svg":""}]'></textarea>
+            <div class="action-row">
+              <label class="btn btn-secondary file-btn">选择 JSON 文件<input id="batchJsonFile" type="file" accept=".json,application/json" hidden /></label>
+              <button id="runBatchJsonBtn" class="btn btn-primary" type="button">导入 JSON 数组</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: 全部管理 -->
+        <div id="tabItems" class="tab-panel hidden">
+          <div class="filter-toolbar">
+            <select id="mgrFilterSubject"></select>
+            <select id="mgrFilterChapter"></select>
+            <select id="mgrFilterType">
+              <option value="all">全部类型</option>
+              <option value="knowledge">知识点</option>
+              <option value="question">题目</option>
+            </select>
+            <input id="mgrSearchInput" type="search" placeholder="搜索题干、答案或章节..." />
+            <span id="mgrCountText" class="muted-small">共 0 条</span>
+          </div>
+          <div id="mgrItemList" class="mgr-item-list"></div>
+        </div>
+
+        <!-- Tab 3: 科目与章节 -->
+        <div id="tabTaxonomy" class="tab-panel hidden">
+          <div class="form-grid-2">
+            <div class="panel-box">
+              <h4>科目管理</h4>
+              <div class="inline-input-row">
+                <input id="newSubjectInput" type="text" placeholder="新增科目名（如：生物）" />
+                <button id="addSubjectBtn" class="btn btn-primary btn-sm" type="button">新增</button>
+              </div>
+              <div id="subjectMgrList" class="tax-list"></div>
+            </div>
+
+            <div class="panel-box">
+              <h4>章节管理（按科目单独导入/导出）</h4>
+              <div class="inline-input-row">
+                <select id="taxSubjectSelect"></select>
+                <input id="newChapterInput" type="text" placeholder="新增章节名" />
+                <button id="addChapterBtn" class="btn btn-primary btn-sm" type="button">新增</button>
+              </div>
+              <div class="action-row compact-top">
+                <button id="exportSubjectBtn" class="btn btn-secondary btn-xs" type="button">导出当前科目</button>
+                <label class="btn btn-secondary btn-xs file-btn">导入到当前科目<input id="importSubjectFile" type="file" accept=".json" hidden /></label>
+              </div>
+              <div id="chapterMgrList" class="tax-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: GitHub API 两段式同步 -->
+        <div id="tabGithub" class="tab-panel hidden">
+          <div class="panel-box">
+            <h4>第一段：GitHub 仓库连接与鉴权（仅保存在本机，绝不上传云端）</h4>
+            <div class="form-grid-4">
+              <label class="field">
+                <span>GitHub 用户名 (Owner)</span>
+                <input id="ghOwner" type="text" placeholder="例如：yourname" />
+              </label>
+              <label class="field">
+                <span>仓库名 (Repo)</span>
+                <input id="ghRepo" type="text" placeholder="例如：flashcards-backup" />
+              </label>
+              <label class="field">
+                <span>分支 (Branch)</span>
+                <input id="ghBranch" type="text" value="main" />
+              </label>
+              <label class="field">
+                <span>目录路径 (可留空)</span>
+                <input id="ghDir" type="text" placeholder="例如：data" />
+              </label>
+            </div>
+
+            <div class="token-mode-row">
+              <span>Token 模式：</span>
+              <label class="inline-check"><input type="radio" name="tokenMode" value="single" checked /> 单框完整 Token</label>
+              <label class="inline-check"><input type="radio" name="tokenMode" value="split" /> 两段拼接 Token（防误扫描）</label>
+            </div>
+
+            <div id="ghTokenSingleWrap" class="field">
+              <span>Personal Access Token (需 Contents 读写权限)</span>
+              <input id="ghTokenSingle" type="password" placeholder="ghp_... 或 github_pat_..." autocomplete="off" />
+            </div>
+            <div id="ghTokenSplitWrap" class="form-grid-2 hidden">
+              <label class="field">
+                <span>Token 前段 (Part 1)</span>
+                <input id="ghTokenPart1" type="password" placeholder="前半段字符串" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span>Token 后段 (Part 2)</span>
+                <input id="ghTokenPart2" type="password" placeholder="后半段字符串" autocomplete="off" />
+              </label>
+            </div>
+
+            <div class="action-row">
+              <button id="ghSaveConnBtn" class="btn btn-primary btn-sm" type="button">保存本地连接</button>
+              <button id="ghTestConnBtn" class="btn btn-secondary btn-sm" type="button">测试连接</button>
+              <button id="ghExportConnBtn" class="btn btn-secondary btn-sm" type="button">导出两段配置文件</button>
+              <label class="btn btn-secondary btn-sm file-btn">导入连接配置<input id="ghImportConnFile" type="file" accept=".json" hidden /></label>
+            </div>
+          </div>
+
+          <div class="panel-box">
+            <h4>第二段：双文件云端同步（题库与配置分离存储）</h4>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>题库数据文件名（知识点/题目/SVG/章节）</span>
+                <input id="ghDataFile" type="text" value="flashcards-data.json" />
+              </label>
+              <label class="field">
+                <span>应用配置文件名（倒计时/字号/筛选/标星）</span>
+                <input id="ghConfigFile" type="text" value="flashcards-config.json" />
+              </label>
+            </div>
+
+            <label class="toggle-item compact-top">
+              <input id="ghAutoBackup" type="checkbox" />
+              <span>修改题库或配置后自动静默备份至 GitHub（3 秒防抖）</span>
+            </label>
+
+            <div class="action-row wrap-row">
+              <button id="ghPushAllBtn" class="btn btn-primary btn-sm" type="button">⬆ 一键推送全部（题库+配置）</button>
+              <button id="ghPullMergeBtn" class="btn btn-green btn-sm" type="button">⬇ 智能拉取并合并</button>
+              <button id="ghPullOverwriteBtn" class="btn btn-secondary btn-sm" type="button">⬇ 拉取覆盖本地</button>
+              <button id="ghPushDataOnlyBtn" class="btn btn-secondary btn-xs" type="button">仅推题库</button>
+              <button id="ghPullDataOnlyBtn" class="btn btn-secondary btn-xs" type="button">仅拉题库</button>
+              <button id="ghPushCfgOnlyBtn" class="btn btn-secondary btn-xs" type="button">仅推配置</button>
+              <button id="ghPullCfgOnlyBtn" class="btn btn-secondary btn-xs" type="button">仅拉配置</button>
+            </div>
+            <div id="ghStatusLog" class="gh-status-log">尚未执行同步操作。</div>
+          </div>
+        </div>
+
+        <!-- Tab 5: 全量 JSON 备份 -->
+        <div id="tabBackup" class="tab-panel hidden">
+          <p class="hint-text">可随时导出本地完整 JSON 备份（含全部题目、科目章节、SVG 配图与设置），或恢复内置默认题库。</p>
+          <div class="action-row wrap-row">
+            <button id="exportAllJsonBtn" class="btn btn-primary" type="button">下载全量 JSON 备份</button>
+            <button id="copyAllJsonBtn" class="btn btn-secondary" type="button">复制全量 JSON</button>
+            <label class="btn btn-secondary file-btn">导入全量备份覆盖<input id="importAllJsonFile" type="file" accept=".json" hidden /></label>
+            <button id="restoreDefaultBtn" class="btn btn-danger" type="button">恢复内置默认题库</button>
+          </div>
+          <textarea id="backupJsonPreview" class="compact-top" rows="7" readonly></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SVG 点击放大灯箱 -->
+  <div id="svgLightbox" class="modal-backdrop hidden">
+    <div class="lightbox-card">
+      <div class="lightbox-toolbar">
+        <span>配图放大查看（已自动暂停倒计时）</span>
+        <div class="lightbox-actions">
+          <button id="lbZoomOut" class="btn btn-xs btn-secondary" type="button">－</button>
+          <button id="lbZoomReset" class="btn btn-xs btn-secondary" type="button">100%</button>
+          <button id="lbZoomIn" class="btn btn-xs btn-secondary" type="button">＋</button>
+          <button id="lbClose" class="btn btn-xs btn-danger" type="button">关闭</button>
+        </div>
+      </div>
+      <div id="lightboxCanvas" class="lightbox-canvas"></div>
+    </div>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- KaTeX 与应用脚本 -->
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+  <script defer src="./data.js"></script>
+  <script defer src="./github-sync.js"></script>
+  <script defer src="./app.js"></script>
+</body>
+</html>
